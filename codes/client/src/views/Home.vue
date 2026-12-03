@@ -194,6 +194,11 @@
                                             <div v-else>
                                                 <StartButton preIcon="mdi-refresh" color="grey" :loading="alertStore.loading">No words to review</StartButton>
                                             </div>
+
+                                            <ReviewLevelGrid v-if="wordStore.activeWordsStruct.wordsToReviewCount > 0" class="mt-3"
+                                                :counts="wordStore.activeWordsStruct.wordsToReviewCountByLevel"
+                                                :loading="alertStore.loading"
+                                                @start="level => InitReviewQueue('active,review', level)" />
                                         </v-card>
                                     </v-window-item>
                                     <v-window-item value="p">
@@ -211,6 +216,11 @@
                                             <div v-else>
                                                 <StartButton preIcon="mdi-refresh" color="grey" :loading="alertStore.loading">No words to review</StartButton>
                                             </div>
+
+                                            <ReviewLevelGrid v-if="wordStore.passiveWordsStruct.wordsToReviewCount > 0" class="mt-3"
+                                                :counts="wordStore.passiveWordsStruct.wordsToReviewCountByLevel"
+                                                :loading="alertStore.loading"
+                                                @start="level => InitReviewQueue('passive,review', level)" />
                                         </v-card>
                                     </v-window-item>
                                 </v-window>
@@ -295,6 +305,7 @@ import { useDisplay } from 'vuetify';
 import { useWordStore, useAlertStore, useAuthStore, useNoteStore } from '@/stores';
 import { axiosWrapper } from '../utilities/axios-wrapper';
 import StartButton from '@/components/StartButton.vue';
+import ReviewLevelGrid from '@/components/ReviewLevelGrid.vue';
 import wordCard from '@/components/wordCard.vue';
 import Confirm from '@/components/Confirm.vue';
 import NoteBook from '@/components/NoteBook.vue';
@@ -461,14 +472,14 @@ function handleTypeShortcut(event) {
     }
 }
 
-async function InitReviewQueue(type) {
+async function InitReviewQueue(type, level = null) {
     if (typeof type === 'string' && type.match(/^(active|passive),(new|review)$/)) {
         alertStore.setLoading(true);
         try {
             cardCurrType.value = type.split(',')[1] === 'new' ? 'learn' : 'review';
             learnStatus.value = type.split(',')[1];
             wordStore.resetQueue();
-            reviewWordLength = wordStore.initReviewQueue(type.split(',')[0], type.split(',')[1]);
+            reviewWordLength = wordStore.initReviewQueue(type.split(',')[0], type.split(',')[1], level);
             wordStore.reviewWordLimitPosition = reviewWordLength;
             const nextWord = wordStore.peekCurrent();
             

@@ -83,18 +83,40 @@ export const useWordStore = defineStore('word', {
                 return dayjs(word.next_review_date).isBefore(dayjs().add(1, 'day'), 'day');
             });
 
+            const activeWordsToReviewByLevel = this.groupWordsByLevel(activeWordsToReview);
+            const passiveWordsToReviewByLevel = this.groupWordsByLevel(passiveWordsToReview);
+
             this.activeWordsStruct = {
                 wordsToLearn: activeWords.filter(word => word.level === 0),
                 wordsToLearnCount: activeWords.filter(word => word.level === 0).length,
                 wordsToReview: activeWordsToReview,
                 wordsToReviewCount: activeWordsToReview.length,
+                wordsToReviewByLevel: activeWordsToReviewByLevel,
+                wordsToReviewCountByLevel: this.countWordsByLevel(activeWordsToReviewByLevel),
             }
             this.passiveWordsStruct = {
                 wordsToLearn: passiveWords.filter(word => word.level === 0),
                 wordsToLearnCount: passiveWords.filter(word => word.level === 0).length,
                 wordsToReview: passiveWordsToReview,
                 wordsToReviewCount: passiveWordsToReview.length,
+                wordsToReviewByLevel: passiveWordsToReviewByLevel,
+                wordsToReviewCountByLevel: this.countWordsByLevel(passiveWordsToReviewByLevel),
             }
+        },
+        groupWordsByLevel(words: WordList): Record<number, WordList> {
+            const groups: Record<number, WordList> = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+            for (const word of words) {
+                const level = word.level;
+                groups[level].push(word);
+            }
+            return groups;
+        },
+        countWordsByLevel(groups: Record<number, WordList>): Record<number, number> {
+            const counts: Record<number, number> = {};
+            for (const level in groups) {
+                counts[level] = groups[level].length;
+            }
+            return counts;
         },
         shuffle<T>(arr: T[]): T[] {
             const a = [...arr];
@@ -104,10 +126,12 @@ export const useWordStore = defineStore('word', {
             }
             return a;
         },
-        getCandidates(type: 'active' | 'passive', mode: 'new' | 'review'): WordList {
+        getCandidates(type: 'active' | 'passive', mode: 'new' | 'review', level: number | null = null): WordList {
             const struct = type === 'active' ? (this.activeWordsStruct as any) : (this.passiveWordsStruct as any);
             if (!struct) return [];
-            return mode === 'new' ? (struct.wordsToLearn || []) : (struct.wordsToReview || []);
+            if (mode === 'new') return struct.wordsToLearn || [];
+            if (level !== null) return struct.wordsToReviewByLevel?.[level] || [];
+            return struct.wordsToReview || [];
         },
         buildActiveReverseCandidates(candidates: WordList): WordList {
             const reverseCandidates = candidates.map((word: WordItem) => {
@@ -125,9 +149,9 @@ export const useWordStore = defineStore('word', {
                 words.findIndex(reverseCandidate => reverseCandidate.explanation === word.explanation) === index
             );
         },
-        initReviewQueue(type: 'active' | 'passive', mode: 'new' | 'review') {
+        initReviewQueue(type: 'active' | 'passive', mode: 'new' | 'review', level: number | null = null) {
             this.rangeWords();
-            const candidates = this.getCandidates(type, mode);
+            const candidates = this.getCandidates(type, mode, level);
             let thisTurnWords = [] as WordList;
 
             if (type === 'active') {
